@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>U-RENT</title>
+<style>
+body{font-family:Arial;background:#f4f6f9;margin:0}
+.container{max-width:460px;margin:30px auto;background:#fff;padding:20px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+input,button{width:100%;padding:10px;margin:6px 0}
+button{background:#3498db;color:#fff;border:none;cursor:pointer;border-radius:6px}
+.hidden{display:none}
+.item{display:flex;gap:10px;margin:10px 0;align-items:center}
+.item img{width:60px;height:60px;object-fit:cover;border-radius:6px}
+.small{font-size:12px}
+.qr{width:100%;margin:10px 0;border-radius:10px}
+</style>
+</head>
+<body>
+
+<!-- REGISTER (USER ONLY) -->
+<div class="container" id="registerPage">
+<h2>Register User</h2>
+<input id="regUser" placeholder="Username">
+<input id="regPass" type="password" placeholder="Password">
+<button onclick="register()">Daftar</button>
+<p id="regMsg"></p>
+<p onclick="showPage('loginPage')" style="cursor:pointer;color:blue">Login</p>
+</div>
+
+<!-- LOGIN -->
+<div class="container hidden" id="loginPage">
+<h2>Login</h2>
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p id="loginMsg"></p>
+<p onclick="showPage('registerPage')" style="cursor:pointer;color:blue">Daftar</p>
+</div>
+
+<!-- ADMIN -->
+<div class="container hidden" id="adminPage">
+<h2>Admin Panel</h2>
+<input id="namaBarang" placeholder="Nama Barang">
+<input id="hargaBarang" type="number" placeholder="Harga per hari">
+<input id="stokBarang" type="number" placeholder="Stok">
+<input type="file" id="gambarBarang" accept="image/*">
+<button onclick="tambahBarang()">Tambah Barang</button>
+<div id="listAdmin"></div>
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- USER -->
+<div class="container hidden" id="userPage">
+<h2>User Booking</h2>
+<h3>Alamat U-Rent</h3>
+<ol class="small"
+<li>Kampus UNNES, Kel.Sekaran, Kec.Gn.Pati, Semarang, Jawa Tengah, 50229
+  <li>No Telp 085893568078</li>
+</li>
+<h4>Syarat & Ketentuan</h4>
+<ol class="small">
+<li>KTP/SIM/Paspor/Kartu Pelajar</li>
+<li>Denda keterlambatan Rp2000/hari</li>
+<li>Booking maksimal H-1</li>
+<li>Perubahan jadwal H-1</li>
+<li>Barang harus kembali baik</li>
+<li>Kerusakan ditanggung penyewa</li>
+<li>Gratis ongkir radius 5KM (lebih 5 km ada biaya tambahan Rp2.000/Km)
+</li>
+</ol>
+
+<div id="listUser"></div>
+
+<li>Tanggal Mulai Sewa</li>
+<input type="date" id="startDate" onchange="updateTotal()">
+
+<li>Tanggal Akhir Sewa</li>
+<input type="date" id="endDate" onchange="updateTotal()">
+
+<p id="totalInfo"></p>
+<!-- QRIS -->
+ <li>Scan Barcode ini Untuk Melakukan Pembayaran</li>
+<img src="WhatsApp Image 2026-04-27 at 19.32.12.jpeg" width="150" height="160">
+
+<li>Upload Bukti Bayar</li>
+<input type="file" id="buktiBayar" accept="image/*">
+<button onclick="prosesBooking()">Booking + Bayar</button>
+<p id="result"></p>
+
+<button onclick="logout()">Logout</button>
+</div>
+
+<script>
+let db = JSON.parse(localStorage.getItem('barang')||'[]');
+let users = JSON.parse(localStorage.getItem('users')||'[]');
+
+function saveDB(){localStorage.setItem('barang',JSON.stringify(db));}
+function saveUser(){localStorage.setItem('users',JSON.stringify(users));}
+
+function showPage(id){
+ ['registerPage','loginPage','adminPage','userPage'].forEach(p=>document.getElementById(p).classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+}
+
+function register(){
+ let u=regUser.value;
+ let p=regPass.value;
+ if(!u||!p) return regMsg.innerText='Isi semua data';
+ if(users.find(x=>x.u===u)) return regMsg.innerText='Username sudah ada';
+ users.push({u,p,role:'user'});
+ saveUser();
+ regMsg.innerText='Berhasil daftar sebagai user';
+}
+
+function login(){
+ let u=username.value;
+ let p=password.value;
+
+ // ADMIN FIXED
+ if(u==='admin' && p==='admin123'){
+  showPage('adminPage');
+  renderAdmin();
+  return;
+ }
+
+ let user=users.find(x=>x.u===u && x.p===p);
+ if(!user){loginMsg.innerText='Login gagal';return}
+
+ showPage('userPage');
+ renderUser();
+}
+
+function logout(){location.reload();}
+
+function tambahBarang(){
+ let nama=namaBarang.value;
+ let harga=parseInt(hargaBarang.value);
+ let stok=parseInt(stokBarang.value);
+ let file=gambarBarang.files[0];
+
+ if(!nama||!harga||!stok||!file) return alert('Lengkapi');
+
+ let r=new FileReader();
+ r.onload=e=>{
+  db.push({nama,harga,stok,img:e.target.result});
+  saveDB(); renderAdmin();
+ }
+ r.readAsDataURL(file);
+}
+
+function renderAdmin(){
+ listAdmin.innerHTML='';
+ db.forEach((b,i)=>{
+  listAdmin.innerHTML+=`<div class='item'>
+   <img src='${b.img}'>${b.nama} Rp${b.harga}/hari stok:${b.stok}
+   <button onclick='editStok(${i})'>Edit</button>
+   <button onclick='hapus(${i})'>X</button>
+  </div>`;
+ });
+}
+
+function editStok(i){
+ let v=prompt('Stok baru:',db[i].stok);
+ if(v!==null){db[i].stok=parseInt(v)||0;saveDB();renderAdmin();}
+}
+
+function hapus(i){db.splice(i,1);saveDB();renderAdmin();}
+
+function renderUser(){
+ listUser.innerHTML='';
+ db.forEach((b,i)=>{
+  if(b.stok>0){
+   listUser.innerHTML+=`<div class='item'>
+    <img src='${b.img}'>
+    <label><input type='radio' name='barang' value='${i}' onchange='updateTotal()'> ${b.nama} Rp${b.harga}/hari</label>
+   </div>`;
+  }
+ });
+}
+
+function updateTotal(){
+ let pilih=document.querySelector('input[name="barang"]:checked');
+ let start=startDate.value;
+ let end=endDate.value;
+
+ if(!pilih||!start||!end){totalInfo.innerText='';return}
+
+ let i=parseInt(pilih.value);
+ let d1=new Date(start);
+ let d2=new Date(end);
+ let hari=Math.ceil((d2-d1)/(1000*60*60*24));
+ if(hari<=0) hari=1;
+
+ let total=hari*db[i].harga;
+ totalInfo.innerText=`Durasi ${hari} hari | Total Rp${total}`;
+}
+
+function prosesBooking(){
+ let pilih=document.querySelector('input[name="barang"]:checked');
+ let file=buktiBayar.files[0];
+
+ if(!pilih||!file){alert('Lengkapi');return}
+
+ let i=parseInt(pilih.value);
+
+ // sinkron stok
+ db[i].stok = Math.max(0, db[i].stok - 1);
+ saveDB();
+ renderUser();
+
+ alert('Berhasil! Silakan konfirmasi ke WhatsApp');
+ window.open('https://wa.me/6285893568078','_blank');
+}
+</script>
+
+</body>
+</html>
